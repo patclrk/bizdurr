@@ -1,4 +1,5 @@
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 
 import pytest
 
@@ -138,6 +139,30 @@ def test_is_business_time_with_override():
     # 07:00 is outside override
     dt_out = datetime(2025, 9, 29, 7, 0)
     assert not bd.is_within_business_hours(dt_out)
+
+
+@pytest.mark.parametrize("day, expected", [(24, True), (25, False)])
+def test_holiday_uses_the_business_date_across_utc_midnight(day, expected):
+    la = ZoneInfo("America/Los_Angeles")
+    bd = BusinessDuration(
+        business_timezone=la,
+        business_hours={"start": "09:00", "end": "17:00"},
+        holidays=["2025-12-25"],
+    )
+    local = datetime(2025, 12, day, 16, 30, tzinfo=la)
+    utc = local.astimezone(timezone.utc)  # Already the next day in UTC.
+    assert bd.is_within_business_hours(local) is expected
+    assert bd.is_within_business_hours(utc) is expected
+
+
+def test_override_uses_business_date_and_local_time():
+    bd = BusinessDuration(
+        business_timezone="America/Los_Angeles",
+        business_hours={"start": "09:00", "end": "17:00"},
+        overrides={"2025-12-24": {"start": "09:00", "end": "19:00"}},
+    )
+    # 18:30 on Dec 24 in Los Angeles is outside normal hours but inside the override.
+    assert bd.is_within_business_hours(datetime(2025, 12, 25, 2, 30, tzinfo=timezone.utc))
 
 
 def test_is_business_time_holiday():

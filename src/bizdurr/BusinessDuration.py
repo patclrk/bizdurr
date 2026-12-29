@@ -185,7 +185,8 @@ class BusinessDuration:
             >>> duration.is_within_business_hours(datetime(2025, 12, 22, 10, 30))
             True
         """
-        # Check if it's a holiday
+        # Holidays and overrides refer to the business date, not the input date.
+        dt = self._to_schedule_timezone(dt)
         if self._is_holiday(dt.date()):
             return False
 
